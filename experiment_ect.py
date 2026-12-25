@@ -1,4 +1,4 @@
-"""8라인에서 최단거리와 ECT를 비교한다. 시간 측정과 상세 검사는 별도로 실행한다."""
+"""8개 라인에서 최단거리 방식과 ECT 방식을 비교합니다. 실행 시간 측정과 상세 검사는 별도로 진행합니다."""
 import argparse
 import csv
 from copy import deepcopy
