@@ -273,12 +273,15 @@ def draw_faults(screen, grid_screen, state, font, paused):
         pygame.draw.line(grid_screen, (255, 255, 255), cross.topleft, cross.bottomright, 3)
         pygame.draw.line(grid_screen, (255, 255, 255), cross.topright, cross.bottomleft, 3)
 
-    mode = ("일정 실험 · 수동 조작 잠금" if state["scheduled"]
-            else f"좌클릭 고장 · 우클릭 복구 · {AUTO_REPAIR_TICKS}틱 자동 복구")
+    mode = ("설비 고장 일정 · 수동 조작 잠금" if state["scheduled"]
+            else f"설비 좌클릭 고장 · 우클릭 복구 · {AUTO_REPAIR_TICKS}틱 자동 복구")
     machine_count = len(state["faults"]) - rail_count
     control = "일시정지 중 · 마침표 한 틱 · Space 재개" if paused else "Space 일시정지"
     total = (len(state["fault_log"]) + len(state["faults"])) // 2
-    text = f"{mode}   |   현재 레일 {rail_count} · 설비 {machine_count}   |   누적 고장 {total}건   |   {control}"
+    active = f"설비 고장 {machine_count}대"
+    if rail_count:
+        active += f" · 레일 {rail_count}칸"
+    text = f"{mode}   |   {active}   |   누적 {total}건   |   {control}"
     if not state["scheduled"] and state["_events"]:
         text += "   ·   다음 틱 반영"
     y = 62 if state["lines"] else (108 if state["target"] is not None else 18)

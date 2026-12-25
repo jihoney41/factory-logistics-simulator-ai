@@ -104,7 +104,7 @@ def create_simulation(path=None):
     return create_from_data(read_scenario(path))
 
 
-def create_from_data(data):
+def create_from_data(data, *, allow_rail_faults=False):
     """실험별 설정으로 독립된 시뮬레이션 상태를 만든다."""
     rows = data.get("격자행수", GRID_ROWS)
     if type(rows) is not int or rows < 10:
@@ -151,7 +151,7 @@ def create_from_data(data):
         "move_elapsed": 0.0
     }
 
-    faults.initialize(state, data.get("고장일정"))
+    faults.initialize(state, data.get("고장일정"), allow_rail_faults=allow_rail_faults)
     if state["policy"] not in ("nearest", "ect"):
         raise ValueError("설비선택은 nearest 또는 ect로 지정하세요.")
     if state["policy"] == "ect" and not interline:

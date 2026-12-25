@@ -7,7 +7,9 @@ from config import AUTO_REPAIR_TICKS, CONVEYOR, MACHINE
 from scenario import coordinate
 
 
-def initialize(state, schedule):
+def initialize(state, schedule, *, allow_rail_faults=False):
+    # 기존 레일 우회 규칙의 회귀 검사에서만 명시적으로 허용합니다.
+    state["fault_targets"] = (MACHINE, CONVEYOR) if allow_rail_faults else (MACHINE,)
     state["faults"] = {}
     state["fault_log"] = []
     state["scheduled"] = schedule is not None
@@ -23,8 +25,9 @@ def initialize(state, schedule):
         if not isinstance(item, dict):
             raise ValueError(f"{label} 설정을 확인하세요.")
         pos = coordinate(item.get("위치"), label, len(grid))
-        if grid[pos[1]][pos[0]] not in (CONVEYOR, MACHINE):
-            raise ValueError(f"{label} 대상은 레일 또는 생산 설비여야 합니다.")
+        if grid[pos[1]][pos[0]] not in state["fault_targets"]:
+            targets = "레일 또는 생산 설비" if allow_rail_faults else "생산 설비"
+            raise ValueError(f"{label} {pos}은 고장 대상이 아닙니다. {targets} 위치를 지정하세요.")
         start, end = item.get("발생틱"), item.get("복구틱")
         if type(start) is int and "복구틱" not in item:
             end = start + AUTO_REPAIR_TICKS
@@ -49,7 +52,7 @@ def request_manual(state, pos, broken):
         return False
     x, y = pos
     grid = state["grid"]
-    if not (0 <= y < len(grid) and 0 <= x < len(grid[y]) and grid[y][x] in (CONVEYOR, MACHINE)):
+    if not (0 <= y < len(grid) and 0 <= x < len(grid[y]) and grid[y][x] in state["fault_targets"]):
         return False
     state["_events"].setdefault(state["ticks"] + 1, {})[pos] = (broken, None)
     return True
