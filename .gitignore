@@ -1,0 +1,19 @@
+# Python과 개발 환경
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.vscode/
+.idea/
+.env
+.env.*
+*.log
+Thumbs.db
+.DS_Store
+
+# 매 실행마다 생성되는 로그와 실험 자료
+/report/
+/output/
+/tmp/
