@@ -1,4 +1,4 @@
-"""두 보관소에 같은 수의 캐리어를 넣고 주문 완료 시간을 비교한다."""
+"""두 보관소에 같은 수의 캐리어를 배치하고 주문 완료 시간을 비교합니다."""
 import argparse
 from copy import deepcopy
 from config import BUFFER_CAPACITY, MOVE_INTERVAL
