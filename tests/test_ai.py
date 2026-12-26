@@ -43,6 +43,13 @@ class AiPolicyTests(unittest.TestCase):
             update_simulation(normal, MOVE_INTERVAL)
             self.assertEqual(broken["carriers"], normal["carriers"])
 
+    def test_recording_choices_does_not_change_the_run(self):
+        from experiment_ai import compare_choices, finish
+        for seed in (6000, 6001):
+            total, different, ticks = compare_choices((seed, 12, 30))
+            self.assertEqual(ticks, finish(("ai", seed, 12, 30)))
+            self.assertGreater(total, len(different))
+
     def test_training_gradient(self):
         # 정답 설비의 점수를 올리는 방향으로 고치면 단순한 규칙은 금방 배워야 한다.
         import train_ai

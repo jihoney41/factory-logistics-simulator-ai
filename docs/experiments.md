@@ -210,6 +210,18 @@ AI가 86개 일정에서 먼저 끝났고, 3개는 같았으며, 11개는 ECT가
 | 주문 16판, 고장 12건 | 100 | 231.6틱 | 224.4틱 | 7.2틱(5.5~8.8) |
 | 주문 60판, 고장 24건 | 60 | 600.0틱 | 585.6틱 | 14.3틱(12.0~16.7) |
 
+### AI의 선택은 무엇이 달라졌나
+
+확인용 일정 60개를 AI로 돌리면서, 갈림길마다 같은 상황에서 ECT라면 어느 설비로 보냈을지 함께 기록했습니다. 갈림길 28,542번 중 4,622번(16.2%)에서 두 방식의 선택이 달랐습니다. 아래는 이때 고른 설비의 평균입니다.
+
+| 고른 설비의 상태 | ECT의 선택 | AI의 선택 |
+| --- | ---: | ---: |
+| 이동 거리 | 9.5틱 | 10.7틱 |
+| 남은 작업 | 2.1틱 | 2.7틱 |
+| 그 설비로 가던 다른 캐리어 | 1.2대 | 0.1대 |
+
+AI는 1틱쯤 더 멀어도 다른 캐리어가 향하지 않는 설비를 골랐습니다. 여러 캐리어가 한 설비에 몰리는 일을 피하는 쪽으로 배운 것으로 보입니다. 같은 캐리어가 길을 가는 동안 여러 갈림길에서 세어지므로 횟수는 주문 수보다 훨씬 많습니다.
+
 ### 해석할 때 주의할 점
 
 - **고장에 특별히 강해졌다고 볼 근거는 없습니다.** 고장이 없을 때도 AI가 빨랐고, 주문 30판에서는 고장이 늘수록 ECT와의 차이가 줄었습니다.
@@ -224,6 +236,7 @@ AI가 86개 일정에서 먼저 끝났고, 3개는 같았으며, 11개는 ECT가
 .\.venv\Scripts\python.exe -m pip install -r requirements-ai.txt
 .\.venv\Scripts\python.exe improve_ai.py --workers 10
 .\.venv\Scripts\python.exe experiment_ai.py --csv docs/results/ai_stage2.csv
+.\.venv\Scripts\python.exe experiment_ai.py --choices --first 5000 --seeds 60
 .\.venv\Scripts\python.exe main.py scenarios/pizza_double.json --policy ai --random-faults 12
 ```
 
