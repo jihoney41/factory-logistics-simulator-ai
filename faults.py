@@ -1,5 +1,6 @@
 """고장 일정은 엔진만 보관한다. 위치는 (열, 행), 시간은 시뮬레이션 틱이다."""
 import csv
+import random
 from datetime import datetime
 from pathlib import Path
 
@@ -44,6 +45,23 @@ def initialize(state, schedule, *, allow_rail_faults=False):
         periods.append((start, end))
         state["_events"].setdefault(start, {})[pos] = (True, tuple(estimate) if estimate else None)
         state["_events"].setdefault(end, {})[pos] = (False, None)
+
+
+def random_schedule(positions, count, last_tick, seed):
+    """발생 시점, 설비, 복구까지 걸리는 시간(20~40틱)을 무작위로 정한다. 시드가 같으면 일정도 같다."""
+    rng = random.Random(seed)
+    positions = sorted(positions)
+    ready = dict.fromkeys(positions, 0)
+    schedule = []
+    for start in sorted(rng.randint(1, last_tick) for _ in range(count)):
+        candidates = [pos for pos in positions if ready[pos] < start]
+        if not candidates:
+            continue
+        pos = rng.choice(candidates)
+        end = start + rng.randint(20, 40)
+        ready[pos] = end
+        schedule.append({"위치": list(pos), "발생틱": start, "복구틱": end})
+    return schedule
 
 
 def request_manual(state, pos, broken):
