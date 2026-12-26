@@ -67,6 +67,9 @@ def choose_process_access(state, carrier, policy):
     distances = state["distances"]
     if policy == "nearest" or carrier["work_done"]:
         return min(candidates, key=lambda goal: distances[goal][position])
+    if policy == "ai":
+        import ai_policy  # numpy가 없어도 기존 두 방식은 실행할 수 있게 필요할 때만 불러온다.
+        return ai_policy.choose(state, carrier, candidates)
     if policy != "ect":
         raise ValueError(f"지원하지 않는 설비 선택 방식입니다: {policy}")
 

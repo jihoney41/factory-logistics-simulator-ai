@@ -17,6 +17,16 @@ def observation(state):
     return {key: value for key, value in state.items() if key != "_events"}
 
 
+def update_heading(state):
+    """AI가 참고하도록 지금 어느 캐리어가 어느 설비로 가는지 한 틱에 한 번 기록한다."""
+    visible = observation(state)
+    state["heading"] = {
+        carrier["id"]: controller.choose_process_access(visible, carrier, state["policy"])
+        for carrier in state["carriers"]
+        if 0 < carrier["stage"] < len(state["recipe"]) and carrier["position"] in state["connections"]
+    }
+
+
 def refresh_routes(state):
     if not state["lines"]:
         return
@@ -181,6 +191,7 @@ def create_from_data(data, *, allow_rail_faults=False):
         "grid": grid,
         "connections": connections,
         "turns": turns,
+        "heading": {},
         "small_loops": find_small_loops(connections, lines) if turns else [],
         "lines": lines,
         "horizontal": horizontal,
@@ -200,10 +211,10 @@ def create_from_data(data, *, allow_rail_faults=False):
     }
 
     faults.initialize(state, data.get("고장일정"), allow_rail_faults=allow_rail_faults)
-    if state["policy"] not in ("nearest", "ect"):
-        raise ValueError("설비선택은 nearest 또는 ect로 지정하세요.")
-    if state["policy"] == "ect" and not interline:
-        raise ValueError("ECT는 공정간라인이동을 사용하는 배치에서 지원합니다.")
+    if state["policy"] not in ("nearest", "ect", "ai"):
+        raise ValueError("설비선택은 nearest, ect, ai 중 하나로 지정하세요.")
+    if state["policy"] != "nearest" and not interline:
+        raise ValueError("ECT와 AI는 공정간라인이동을 사용하는 배치에서 지원합니다.")
     if lines:
         # 가로형은 양방향 모두 생산하고 세로형은 하행만 생산한다.
         lanes = [row for y in lines for row in (y, y + 1)] if horizontal else lines
@@ -481,6 +492,8 @@ def update_simulation(state, dt):
         state["ticks"] += 1
         if faults.apply_events(state):
             refresh_routes(state)
+        if state["policy"] == "ai":
+            update_heading(state)
         move_carriers(state)
         for machine in state["machines"]:
             update_machine(state, machine)
