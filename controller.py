@@ -58,6 +58,14 @@ def release_interrupted(state, machine, carrier):
     return state["interline"] and bool(reachable_goals(state, machine["access"], carrier["stage"]))
 
 
+def carriers_ahead(state, carrier, goal):
+    """같은 설비로 가는 다른 캐리어 중 나보다 먼저 도착할 대수를 센다."""
+    distance = state["distances"][goal]
+    return sum(distance[other["position"]] < distance[carrier["position"]] for other in state["carriers"]
+               if other["id"] != carrier["id"] and state["heading"].get(other["id"]) == goal
+               and other["position"] in state["connections"])
+
+
 def choose_process_access(state, carrier, policy):
     """같은 BFS 거리표에서 최단거리 또는 예상 완료 시간으로 설비를 고른다."""
     position = carrier["position"]
@@ -70,14 +78,18 @@ def choose_process_access(state, carrier, policy):
     if policy == "ai":
         import ai_policy  # numpy가 없어도 기존 두 방식은 실행할 수 있게 필요할 때만 불러온다.
         return ai_policy.choose(state, carrier, candidates)
-    if policy != "ect":
+    if policy not in ("ect", "queue"):
         raise ValueError(f"지원하지 않는 설비 선택 방식입니다: {policy}")
 
     def completion_time(goal):
         machine = state["machine_at"][goal]
         travel = distances[goal][position]
+        busy = machine["remaining"]
+        if policy == "queue":
+            # 먼저 도착할 캐리어의 작업 시간까지 더한다.
+            busy += machine["duration"] * carriers_ahead(state, carrier, goal)
         # 이동 중에도 기존 작업은 진행된다. 동률이면 가까운 설비를 우선한다.
-        return max(travel, machine["remaining"]) + machine["duration"], travel
+        return max(travel, busy) + machine["duration"], travel
 
     return min(candidates, key=completion_time)
 

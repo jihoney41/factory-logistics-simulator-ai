@@ -19,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("scenario", nargs="?", help="실험 설정 JSON 파일")
     parser.add_argument("--faults", help="고장일정이 포함된 실험용 JSON 파일")
-    parser.add_argument("--policy", choices=("nearest", "ect", "ai"), help="설비 선택 방식")
+    parser.add_argument("--policy", choices=("nearest", "ect", "queue", "ai"), help="설비 선택 방식")
     parser.add_argument("--random-faults", type=int, metavar="건수",
                         help="생산 설비를 무작위로 고장 냅니다. 제어기는 고장 난 순간에야 압니다")
     parser.add_argument("--seed", type=int, help="같은 무작위 고장을 다시 볼 때 쓰는 번호")

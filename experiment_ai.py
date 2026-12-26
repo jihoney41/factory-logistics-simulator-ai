@@ -1,4 +1,4 @@
-"""훈련에 쓰지 않은 고장 일정으로 최단거리, ECT, AI의 완료 시간을 비교합니다."""
+"""훈련에 쓰지 않은 고장 일정으로 최단거리, ECT, 대기열 규칙, AI의 완료 시간을 비교합니다."""
 import argparse
 import csv
 from multiprocessing import Pool
@@ -11,7 +11,7 @@ from experiment_random import random_faults, run_trial
 from scenario import read_scenario
 from simulation import create_from_data, observation, update_heading, update_simulation
 
-POLICIES = ("nearest", "ect", "ai")
+POLICIES = ("nearest", "ect", "queue", "ai")
 FIRST_TEST_SEED = 9000
 
 
@@ -95,12 +95,13 @@ def main():
             text += f"  평균 {mean(done):.1f}틱  최소 {min(done)}틱  최대 {max(done)}틱"
         print(text)
     # 같은 고장 일정끼리 짝지어 비교한다. 한쪽이라도 끝내지 못한 일정은 따로 센다.
-    gaps = [e - a for e, a in zip(results["ect"], results["ai"]) if None not in (e, a)]
-    print(f"  AI 우세 {sum(g > 0 for g in gaps)} / 동률 {sum(g == 0 for g in gaps)} / "
-          f"ECT 우세 {sum(g < 0 for g in gaps)} / 비교 불가 {len(seeds) - len(gaps)}")
-    if len(gaps) > 1:
-        error = 1.96 * stdev(gaps) / len(gaps) ** 0.5
-        print(f"  AI가 줄인 시간: 평균 {mean(gaps):.1f}틱 (95% 구간 {mean(gaps) - error:.1f}~{mean(gaps) + error:.1f}틱)")
+    for rival in ("ect", "queue"):
+        gaps = [r - a for r, a in zip(results[rival], results["ai"]) if None not in (r, a)]
+        print(f"  AI와 {rival}: AI 우세 {sum(g > 0 for g in gaps)} / 동률 {sum(g == 0 for g in gaps)} / "
+              f"{rival} 우세 {sum(g < 0 for g in gaps)} / 비교 불가 {len(seeds) - len(gaps)}")
+        if len(gaps) > 1:
+            error = 1.96 * stdev(gaps) / len(gaps) ** 0.5
+            print(f"    AI가 줄인 시간: 평균 {mean(gaps):.1f}틱 (95% 구간 {mean(gaps) - error:.1f}~{mean(gaps) + error:.1f}틱)")
     if args.csv:
         args.csv.parent.mkdir(parents=True, exist_ok=True)
         with args.csv.open("w", encoding="utf-8-sig", newline="") as f:
