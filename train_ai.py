@@ -57,8 +57,15 @@ def agreement(model, data):
     return float((np.where(mask, ai_policy.scores(model, x), -np.inf).argmax(1) == answer).mean())
 
 
-def train(model, data, rng, epochs, rate=0.003, batch=256):
-    """ECT가 고른 설비의 점수가 가장 높아지도록 가중치를 조금씩 고친다(교차 엔트로피, Adam)."""
+def imitation_slope(chance, answer):
+    """ECT가 고른 설비의 점수가 가장 높아지게 하는 방향(교차 엔트로피)"""
+    slope = chance.copy()
+    slope[np.arange(len(answer)), answer] -= 1
+    return slope
+
+
+def train(model, data, rng, epochs, rate=0.003, batch=256, slope=imitation_slope):
+    """slope가 알려 주는 방향으로 가중치를 조금씩 고친다(Adam)."""
     x, mask, answer = data
     params = [p.copy() for layer in model for p in layer]
     first = [np.zeros_like(p) for p in params]
@@ -75,8 +82,7 @@ def train(model, data, rng, epochs, rate=0.003, batch=256):
             raw = np.where(mask[pick], (values[-1] @ params[-2] + params[-1])[..., 0], -1e9)
             chance = np.exp(raw - raw.max(1, keepdims=True))
             chance /= chance.sum(1, keepdims=True)
-            chance[np.arange(len(pick)), answer[pick]] -= 1
-            error = (chance / len(pick))[..., None]
+            error = (slope(chance, answer[pick]) / len(pick))[..., None]
             slopes = [None] * len(params)
             for i in range(len(params) - 2, -1, -2):
                 slopes[i] = np.tensordot(values[i // 2], error, axes=([0, 1], [0, 1]))
@@ -101,8 +107,8 @@ def main():
     print(f"훈련 전 ECT와 같은 선택: {agreement(model, check):.1%}")
     model = train(model, practice, rng, args.epochs)
     print(f"훈련 후 ECT와 같은 선택: {agreement(model, check):.1%}")
-    ai_policy.save_model(model)
-    ai_policy.use_model(ai_policy.load_model())
+    ai_policy.save_model(model, ai_policy.STEP1_PATH)
+    ai_policy.use_model(ai_policy.load_model(ai_policy.STEP1_PATH))
 
     print(f"훈련에 쓰지 않은 고장 일정 {len(CHECK_SEEDS)}개로 공장을 돌린 결과")
     for policy in ("nearest", "ect", "ai"):

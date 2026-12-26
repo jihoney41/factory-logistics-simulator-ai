@@ -18,20 +18,26 @@ def observation(state):
 
 
 def update_heading(state):
-    """AI가 참고하도록 지금 어느 캐리어가 어느 설비로 가는지 한 틱에 한 번 기록한다."""
+    """어느 캐리어가 어느 설비로 가는지 한 틱에 한 번 정한다. AI는 직전에 정한 목적지를 참고한다."""
+    state["heading_tick"] = None
     visible = observation(state)
     state["heading"] = {
         carrier["id"]: controller.choose_process_access(visible, carrier, state["policy"])
         for carrier in state["carriers"]
         if 0 < carrier["stage"] < len(state["recipe"]) and carrier["position"] in state["connections"]
     }
+    state["heading_tick"] = state["ticks"]
 
 
 def refresh_routes(state):
     if not state["lines"]:
         return
-    goals = {cell for group in state["stage_goals"] for cell in group}
-    state["distances"] = controller.build_distances(state["connections"], goals, state["faults"])
+    # 설비 고장은 레일 거리를 바꾸지 않으므로 막힌 레일이 달라졌을 때만 다시 계산한다.
+    blocked = {cell for cell in state["faults"] if cell in state["connections"]}
+    if "distances" not in state or blocked != state["blocked_rails"]:
+        goals = {cell for group in state["stage_goals"] for cell in group}
+        state["distances"] = controller.build_distances(state["connections"], goals, blocked)
+        state["blocked_rails"] = blocked
     visible = observation(state)
     for carrier in state["carriers"]:
         if carrier["stage"] == 0 and carrier["position"] in state["connections"]:
@@ -192,6 +198,8 @@ def create_from_data(data, *, allow_rail_faults=False):
         "connections": connections,
         "turns": turns,
         "heading": {},
+        "heading_tick": None,
+        "assigned": {},
         "small_loops": find_small_loops(connections, lines) if turns else [],
         "lines": lines,
         "horizontal": horizontal,

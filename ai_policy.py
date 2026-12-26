@@ -4,17 +4,24 @@ from pathlib import Path
 
 import numpy as np
 
-MODEL_PATH = Path(__file__).resolve().parent / "models" / "ai_policy.json"
-FEATURES = ("이동거리", "잔여작업", "같은설비로가는수", "나보다가까운수", "설비앞혼잡", "남은주문", "고장설비수")
+MODEL_DIR = Path(__file__).resolve().parent / "models"
+STEP1_PATH = MODEL_DIR / "ai_step1.json"  # ECT를 따라 배운 모델
+MODEL_PATH = MODEL_DIR / "ai_policy.json"  # 비교 실험에 쓰는 모델
+FEATURES = ("이동거리", "잔여작업", "같은설비로가는수", "나보다가까운수", "설비앞혼잡", "남은주문", "고장설비수",
+            "다음공정거리", "시작전주문")
 _model = None
 
 
 def features(state, carrier, candidates):
-    """후보 설비마다 제어기가 볼 수 있는 숫자 7개를 만든다. 고장 일정과 복구 시점은 쓰지 않는다."""
+    """후보 설비마다 제어기가 볼 수 있는 숫자 9개를 만든다. 고장 일정과 복구 시점은 쓰지 않는다."""
     position = carrier["position"]
     others = [c for c in state["carriers"]
               if c["id"] != carrier["id"] and c["position"] in state["connections"]]
     left = state["target"] - state["shipped"]
+    unstarted = state["target"] - state["started"]
+    # 이 작업을 마친 뒤 갈 수 있는 설비 또는 출고 접속점
+    following = [goal for goal in state["stage_goals"][carrier["stage"] + 1]
+                 if state["machine_at"].get(goal, {}).get("position") not in state["faults"]]
     rows = []
     for goal in candidates:
         distance = state["distances"][goal]
@@ -23,7 +30,9 @@ def features(state, carrier, candidates):
         closer = sum(distance[c["position"]] < travel for c in same)
         near = sum(distance[c["position"]] <= 3 for c in others)
         rows.append((travel / 20, state["machine_at"][goal]["remaining"] / 20, len(same) / 4,
-                     closer / 4, near / 4, min(left, 60) / 60, len(state["faults"]) / 4))
+                     closer / 4, near / 4, min(left, 60) / 60, len(state["faults"]) / 4,
+                     min((state["distances"][n][goal] for n in following), default=20) / 20,
+                     min(unstarted, 60) / 60))
     return np.array(rows)
 
 

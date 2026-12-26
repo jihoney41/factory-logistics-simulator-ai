@@ -64,10 +64,16 @@ def choose_process_access(state, carrier, policy):
     candidates = reachable_goals(state, position, carrier["stage"])
     if not candidates:
         return None
+    # 훈련 중 다른 선택을 시험할 때만 정해 둔 설비로 보낸다. (공정 단계, 접속점)
+    stage, goal = state["assigned"].get(carrier.get("id"), (None, None))
+    if stage == carrier["stage"] and goal in candidates:
+        return goal
     distances = state["distances"]
     if policy == "nearest" or carrier["work_done"]:
         return min(candidates, key=lambda goal: distances[goal][position])
     if policy == "ai":
+        if state["heading_tick"] == state["ticks"] and carrier["id"] in state["heading"]:
+            return state["heading"][carrier["id"]]  # 이번 틱에 이미 정했다.
         import ai_policy  # numpy가 없어도 기존 두 방식은 실행할 수 있게 필요할 때만 불러온다.
         return ai_policy.choose(state, carrier, candidates)
     if policy != "ect":
