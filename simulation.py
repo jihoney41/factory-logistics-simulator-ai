@@ -30,8 +30,12 @@ def update_heading(state):
 def refresh_routes(state):
     if not state["lines"]:
         return
-    goals = {cell for group in state["stage_goals"] for cell in group}
-    state["distances"] = controller.build_distances(state["connections"], goals, state["faults"])
+    # 설비 고장은 레일 거리를 바꾸지 않으므로 막힌 레일이 달라졌을 때만 다시 계산한다.
+    blocked = {cell for cell in state["faults"] if cell in state["connections"]}
+    if "distances" not in state or blocked != state["blocked_rails"]:
+        goals = {cell for group in state["stage_goals"] for cell in group}
+        state["distances"] = controller.build_distances(state["connections"], goals, blocked)
+        state["blocked_rails"] = blocked
     visible = observation(state)
     for carrier in state["carriers"]:
         if carrier["stage"] == 0 and carrier["position"] in state["connections"]:
