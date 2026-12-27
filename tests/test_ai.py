@@ -50,6 +50,16 @@ class AiPolicyTests(unittest.TestCase):
             self.assertEqual(ticks, finish(("ai", seed, 12, 30)))
             self.assertGreater(total, len(different))
 
+    def test_equal_machines_get_equal_scores(self):
+        # 조건이 같은 설비끼리는 계산 순서와 관계없이 점수가 같아야 한다.
+        import ai_policy
+        rng = np.random.default_rng(0)
+        model = ai_policy.load_model()
+        for count in range(2, 9):
+            for row in rng.random((200, len(ai_policy.FEATURES))):
+                points = ai_policy.scores(model, np.tile(row, (count, 1)))
+                self.assertEqual(len(set(points)), 1)
+
     def test_training_gradient(self):
         # 정답 설비의 점수를 올리는 방향으로 고치면 단순한 규칙은 금방 배워야 한다.
         import train_ai

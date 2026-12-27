@@ -29,11 +29,14 @@ def features(state, carrier, candidates):
 
 
 def scores(model, x):
-    """후보마다 점수 하나를 계산한다. 점수가 가장 높은 설비를 고른다."""
+    """후보마다 점수 하나를 계산한다. 점수가 가장 높은 설비를 고른다.
+
+    조건이 같은 설비는 점수도 같도록 소수점 9자리로 맞춘다. 동점이면 앞에 있는 후보를 고른다.
+    """
     for weight, bias in model[:-1]:
         x = np.maximum(0, x @ weight + bias)
     weight, bias = model[-1]
-    return (x @ weight + bias)[..., 0]
+    return np.round((x @ weight + bias)[..., 0], 9)
 
 
 def load_model(path=MODEL_PATH):
