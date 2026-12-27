@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "ai_policy.json"
+STAGE1_PATH = MODEL_PATH.with_name("ai_stage1.json")  # ECT를 따라 배운 1단계 모델
 FEATURES = ("이동거리", "잔여작업", "같은설비로가는수", "나보다가까운수", "설비앞혼잡", "남은주문", "고장설비수")
 _model = None
 

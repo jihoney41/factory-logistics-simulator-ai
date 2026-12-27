@@ -101,8 +101,8 @@ def main():
     print(f"훈련 전 ECT와 같은 선택: {agreement(model, check):.1%}")
     model = train(model, practice, rng, args.epochs)
     print(f"훈련 후 ECT와 같은 선택: {agreement(model, check):.1%}")
-    ai_policy.save_model(model)
-    ai_policy.use_model(ai_policy.load_model())
+    ai_policy.save_model(model, ai_policy.STAGE1_PATH)
+    ai_policy.use_model(ai_policy.load_model(ai_policy.STAGE1_PATH))
 
     print(f"훈련에 쓰지 않은 고장 일정 {len(CHECK_SEEDS)}개로 공장을 돌린 결과")
     for policy in ("nearest", "ect", "ai"):
