@@ -1,4 +1,5 @@
 import argparse
+import random
 import pygame
 import faults
 from scenario import read_scenario
@@ -18,7 +19,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("scenario", nargs="?", help="실험 설정 JSON 파일")
     parser.add_argument("--faults", help="고장일정이 포함된 실험용 JSON 파일")
+    parser.add_argument("--random-faults", type=int, metavar="건수",
+                        help="생산 설비를 무작위로 고장 냅니다. 제어기는 고장 난 순간에야 압니다")
+    parser.add_argument("--seed", type=int, help="같은 무작위 고장을 다시 볼 때 쓰는 번호")
     args = parser.parse_args()
+    if args.random_faults is not None and (args.faults or args.random_faults < 1):
+        parser.error("--random-faults는 1 이상으로 지정하고 --faults와 함께 쓰지 마세요.")
     try:
         data = read_scenario(args.scenario)
         if args.faults:
@@ -26,6 +32,12 @@ def main():
             if not isinstance(schedule, list):
                 raise ValueError("고장일정 배열을 확인하세요.")
             data["고장일정"] = schedule
+        if args.random_faults is not None:
+            seed = args.seed if args.seed is not None else random.randrange(10_000)
+            print(f"무작위 고장 번호: {seed} (같은 고장을 다시 보려면 --seed {seed})")
+            positions = [tuple(m["위치"]) for m in data["생산설비"]]
+            data["고장일정"] = faults.random_schedule(
+                positions, args.random_faults, 12 * data.get("목표수량", 20), seed)
         state = create_from_data(data)
     except (OSError, ValueError) as error:
         parser.error(f"실험 설정 오류: {error}")

@@ -243,7 +243,7 @@ def draw_production_info(screen, state, font, title_font):
         x = center + (2 * index + 1 - count) * spacing // 2
         pygame.draw.rect(screen, white, (x - spacing // 2 + 4, card_y, spacing - 8, 80), border_radius=10)
         label(f'#{carrier["id"]}', x - min(42, spacing // 3), card_y + 23, ink)
-        if stage:
+        if stage and spacing >= 90:  # 카드가 좁으면 번호와 진행 수만 표시한다.
             draw_progress_disc(screen, (x - 5, card_y + 23), stage, state["recipe"], state["product"])
         total = len(state["recipe"])
         if state["product"] == "피자" and total > 1:

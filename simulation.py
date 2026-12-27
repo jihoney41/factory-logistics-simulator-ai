@@ -1,3 +1,5 @@
+from collections import deque
+
 from config import (
     GRID_COLS,
     GRID_ROWS,
@@ -99,6 +101,46 @@ def create_line_network(grid, lines, horizontal=False, crossover=None):
     return connections
 
 
+def add_machine_turns(connections, lines, machines):
+    """생산 설비 접속점마다 같은 라인의 반대 방향 레일로 건너가는 길을 추가한다."""
+    turns = {}
+    for machine in machines:
+        x, y = machine["access"]
+        # 위 레일은 오른쪽, 아래 레일은 왼쪽으로 진행한다.
+        opposite = (x, y + 1) if y in lines else (x, y - 1)
+        # 양쪽에서 동시에 건너려 하면 서로 비키지 못하므로 한 방향만 허용한다.
+        if (x, y) in connections[opposite]:
+            raise ValueError(f"설비반대이동: {(x, y)}과 {opposite}이 서로 마주 봅니다. 설비를 다른 열에 두세요.")
+        if opposite not in connections[(x, y)]:
+            connections[(x, y)].append(opposite)
+        turns[(x, y)] = opposite
+    return turns
+
+
+def find_small_loops(connections, lines):
+    """라인 안에서 위아래 레일을 건너는 길마다 가장 짧은 순환 구간을 구한다."""
+    rows = {row for y in lines for row in (y, y + 1)}
+    loops = set()
+    for start, neighbors in connections.items():
+        for crossing in neighbors:
+            if crossing[0] != start[0] or start[1] not in rows or crossing[1] not in rows:
+                continue
+            previous = {crossing: None}
+            queue = deque([crossing])
+            while queue and start not in previous:
+                cell = queue.popleft()
+                for neighbor in connections[cell]:
+                    if neighbor not in previous:
+                        previous[neighbor] = cell
+                        queue.append(neighbor)
+            loop, cell = set(), start
+            while cell is not None:
+                loop.add(cell)
+                cell = previous[cell]
+            loops.add(frozenset(loop))
+    return sorted(loops, key=sorted)
+
+
 # 초기 시뮬레이션 상태 생성
 def create_simulation(path=None):
     return create_from_data(read_scenario(path))
@@ -123,6 +165,10 @@ def create_from_data(data, *, allow_rail_faults=False):
     if any(position not in connections for position in starts):
         raise ValueError("캐리어 시작점은 레일 위에 있어야 합니다.")
     scenario = load_scenario(grid, data)
+    reverse = data.get("설비반대이동", False)
+    if type(reverse) is not bool or (reverse and not (horizontal and interline)):
+        raise ValueError("설비반대이동은 공정간라인이동을 사용하는 가로라인에서 true 또는 false로 지정하세요.")
+    turns = add_machine_turns(connections, lines, scenario["machines"]) if reverse else {}
     # 레일의 시작점과 달리 보관소 한 칸은 여러 캐리어가 공유한다.
     for buffer in scenario["buffers"]:
         for _ in range(buffer["initial_count"]):
@@ -134,6 +180,8 @@ def create_from_data(data, *, allow_rail_faults=False):
     state = {
         "grid": grid,
         "connections": connections,
+        "turns": turns,
+        "small_loops": find_small_loops(connections, lines) if turns else [],
         "lines": lines,
         "horizontal": horizontal,
         "interline": interline,
@@ -215,16 +263,46 @@ def transfer_carrier(state, buffer, carrier_id):
     return True
 
 
+def turn_full_loops(state, waiting, planned):
+    """빈칸 없이 서로 앞 칸을 기다리는 순환 구간은 전체를 한 칸씩 돌린다."""
+    visible = observation(state)
+    at = {carrier["position"]: carrier for carrier in waiting}
+    targets = {cell: controller.next_rail_cell(visible, carrier) for cell, carrier in at.items()}
+    for start in at:
+        path = []
+        cell = start
+        while cell in at and cell not in path and targets[cell] != cell:
+            path.append(cell)
+            cell = targets[cell]
+        if cell in path and cell not in state["faults"]:
+            for member in path[path.index(cell):]:
+                planned[at[member]["id"]] = targets[member]
+
+
+def yielding_carriers(state, carriers):
+    """작업을 마친 캐리어가 설비에서 나올 수 있게 할 일이 없는 캐리어는 접속점 앞에서 양보한다."""
+    if not state["turns"]:
+        return set()
+    visible = observation(state)
+    exits = {machine["access"] for machine in state["machines"]
+             if machine["carrier_id"] is not None and machine["remaining"] == 0}
+    return {carrier["id"] for carrier in carriers if controller.has_no_order(visible, carrier)
+            and controller.next_rail_cell(visible, carrier) in exits}
+
+
+def entering_full_loops(state, carriers, planned):
+    """이번 이동으로 작은 순환 구간의 마지막 빈칸을 채우는 캐리어를 찾는다."""
+    before = {carrier["position"] for carrier in carriers}
+    after = {planned.get(carrier["id"], carrier["position"]) for carrier in carriers}
+    return {carrier["id"] for loop in state["small_loops"] if loop <= after and not loop <= before
+            for carrier in carriers
+            if carrier["position"] not in loop and planned.get(carrier["id"]) in loop}
+
+
 # 다중 캐리어 동시 이동 계획
-def move_carriers(state):
+def plan_moves(state, carriers, held=()):
 
     visible = observation(state)
-    # 설비 안의 캐리어는 레일을 점유하거나 이동하지 않는다.
-    carriers = [
-        carrier for carrier in state["carriers"]
-        if carrier["position"] in state["connections"]
-    ]
-
     # 현재 점유된 격자
     occupied = {
         carrier["position"]
@@ -249,7 +327,7 @@ def move_carriers(state):
             target = controller.next_rail_cell(visible, carrier)
 
             # 이동 불가능하면 대기
-            if (target == current or target in occupied or target in state["faults"]
+            if (carrier["id"] in held or target == current or target in occupied or target in state["faults"]
                     or target not in state["connections"][current]):
 
                 waiting.append(carrier)
@@ -266,10 +344,35 @@ def move_carriers(state):
 
         # 더 이상 이동 가능한 캐리어가 없는 경우
         if not moved:
+            if state["small_loops"]:
+                turn_full_loops(state, waiting, planned)
             break
 
         # 대기 캐리어 다시 검사
         pending = waiting
+
+    return planned
+
+
+def move_carriers(state):
+
+    # 설비 안의 캐리어는 레일을 점유하거나 이동하지 않는다.
+    carriers = [
+        carrier for carrier in state["carriers"]
+        if carrier["position"] in state["connections"]
+    ]
+    held = yielding_carriers(state, carriers)
+    planned = plan_moves(state, carriers, held)
+    # 짧은 순환 구간이 가득 차지 않도록 들어가는 캐리어를 한 대씩 세우고 다시 계획한다.
+    # 여러 대 중에서는 세웠을 때 나머지가 가장 많이 움직일 수 있는 캐리어를 고른다.
+    # 한 번 세운 캐리어는 다시 고르지 않으므로 반복은 캐리어 수 안에서 끝난다.
+    stopped = set()
+    while entering := entering_full_loops(state, carriers, planned) - stopped:
+        plans = {number: plan_moves(state, carriers, held | {number}) for number in sorted(entering)}
+        choice = max(plans, key=lambda number: len(plans[number]))
+        held.add(choice)
+        stopped.add(choice)
+        planned = plans[choice]
 
     # 모든 이동 계획을 동시에 적용
     for carrier in carriers:
@@ -340,6 +443,13 @@ def update_machine(state, machine):
     if at_access is None and not access_blocked:
         finished["position"] = machine["access"]
         machine["carrier_id"] = None
+    elif (state["turns"] and not broken and not access_blocked and not at_access["work_done"]
+          and at_access["stage"] > 0 and recipe[at_access["stage"]] == machine["step"]):
+        # 설비 앞이 계속 붐비면 다음 캐리어와 자리를 맞바꾼다.
+        finished["position"] = machine["access"]
+        at_access["position"] = machine["position"]
+        machine["carrier_id"] = at_access["id"]
+        machine["remaining"] = machine["duration"]
 
 
 def ship_products(state):

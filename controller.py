@@ -79,10 +79,19 @@ def choose_process_access(state, carrier, policy):
     return min(candidates, key=completion_time)
 
 
+def has_no_order(state, carrier):
+    """목표만큼 생산을 시작했으면 빈 캐리어가 새로 맡을 주문은 없다."""
+    return (carrier["stage"] == 0 and state["target"] is not None
+            and state["started"] >= state["target"] and not carrier.get("retry_first"))
+
+
 def next_rail_cell(state, carrier):
     # 직선 구간은 그대로 이동하고 분기점에서 목적지까지의 거리를 비교한다.
     pos = carrier["position"]
     choices = state["connections"][pos]
+    if pos in state["turns"] and has_no_order(state, carrier):
+        # 할 일이 없는 캐리어가 설비 앞의 짧은 순환 구간을 맴돌며 길을 막지 않게 한다.
+        choices = [cell for cell in choices if cell != state["turns"][pos]]
     if state["faults"]:
         choices = [cell for cell in choices if cell not in state["faults"]]
         if not choices:

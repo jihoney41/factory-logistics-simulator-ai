@@ -70,6 +70,18 @@ python -m venv .venv
 .\.venv\Scripts\python.exe main.py scenarios/pizza_crossovers.json --faults scenarios/fault_schedule.json
 ```
 
+캐리어 12대와 생산 설비 32대로 규모를 두 배로 늘린 배치도 있습니다. 모든 생산 설비 앞에서 반대 방향 레일로 건너갈 수 있습니다. [규칙과 확인 결과](docs/experiments.md#5-두-배-규모-배치와-반대-방향-이동)를 따로 정리했습니다.
+
+```powershell
+.\.venv\Scripts\python.exe main.py scenarios/pizza_double.json --faults scenarios/fault_schedule_double.json
+```
+
+실행할 때마다 다른 설비가 무작위로 고장 나게 하려면 건수를 지정합니다. 제어기는 고장 난 순간에 고장을 알지만 앞으로의 일정과 복구 시점은 모릅니다. 출력된 번호를 `--seed`로 넣으면 같은 고장을 다시 볼 수 있습니다.
+
+```powershell
+.\.venv\Scripts\python.exe main.py scenarios/pizza_double.json --random-faults 12
+```
+
 ## 설계
 
 1. [scenario.py](scenario.py)가 JSON에서 레시피, 레일, 설비 접속점, 보관소와 출고 목표를 읽습니다.
