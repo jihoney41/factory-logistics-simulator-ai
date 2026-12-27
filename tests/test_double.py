@@ -3,6 +3,7 @@ from collections import Counter
 import random
 import unittest
 
+import experiment_random
 from config import MOVE_INTERVAL
 from scenario import SCENARIO_DIR, read_scenario
 from simulation import create_from_data, update_simulation
@@ -67,8 +68,15 @@ class DoubleLayoutTests(unittest.TestCase):
                 with self.subTest(policy=policy, seed=seed):
                     self.run_checked(setup(policy, random_faults(seed, 12, 300), 목표수량=30), 3000)
 
-    def test_former_gridlocks(self):
-        # 서로 기다리다 멈췄던 일정이다.
+    def test_sixteen_carriers(self):
+        # 보관소를 가득 채워 캐리어 16대로 돌려도 이동 계획이 매 틱 끝나야 한다.
+        buffers = [b | {"초기대수": 4} for b in read_scenario("pizza_double.json")["보관소"]]
+        state = setup("nearest", experiment_random.random_faults(300453, 12, 30), 보관소=buffers, 목표수량=30)
+        self.assertEqual(len(state["carriers"]), 16)
+        self.run_checked(state, 3000)
+
+    def test_crowded_schedules(self):
+        # 캐리어가 한곳에 몰려 길이 막히기 쉬운 일정이다.
         for seed, count in ((6, 12), (61, 24)):
             with self.subTest(seed=seed):
                 rng = random.Random(seed)
