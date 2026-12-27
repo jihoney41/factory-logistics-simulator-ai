@@ -365,11 +365,14 @@ def move_carriers(state):
     planned = plan_moves(state, carriers, held)
     # 짧은 순환 구간이 가득 차지 않도록 들어가는 캐리어를 한 대씩 세우고 다시 계획한다.
     # 여러 대 중에서는 세웠을 때 나머지가 가장 많이 움직일 수 있는 캐리어를 고른다.
-    while entering := entering_full_loops(state, carriers, planned):
+    # 한 번 세운 캐리어는 다시 고르지 않으므로 반복은 캐리어 수 안에서 끝난다.
+    stopped = set()
+    while entering := entering_full_loops(state, carriers, planned) - stopped:
         plans = {number: plan_moves(state, carriers, held | {number}) for number in sorted(entering)}
-        stopped = max(plans, key=lambda number: len(plans[number]))
-        held.add(stopped)
-        planned = plans[stopped]
+        choice = max(plans, key=lambda number: len(plans[number]))
+        held.add(choice)
+        stopped.add(choice)
+        planned = plans[choice]
 
     # 모든 이동 계획을 동시에 적용
     for carrier in carriers:
